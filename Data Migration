@@ -1,0 +1,1355 @@
+
+
+-- Step 110- Migrate Data For TL/DL Transaction Through Procedure MIGRATE_TL_DL_TXN
+            /*
+                m_loan_transaction  */
+                
+
+select * from loan_recon where cramt>0 and ty=1;
+select * from loan_recon where dramt>0 and ty=0;
+
+delete from loan_recon where cramt=0 and dramt=0;  -- 50
+
+drop table temp_loan_recon
+
+create table temp_loan_recon like loan_recon
+
+insert into temp_loan_recon 
+select * from loan_recon      -- 159569
+
+alter table temp_loan_recon add amt	decimal(25,2);
+alter table temp_loan_recon add id	bigint(20);
+alter table temp_loan_recon  add acc_gl_id	bigint(20);
+alter table temp_loan_recon add appuser_id	bigint(20);
+alter table temp_loan_recon add  approved_id	bigint(20);
+
+
+select * from 	temp_loan_recon  where cramt>0  and ty=1;
+update temp_loan_recon set ty=0  where cramt>0  and ty=1;
+select * from 	temp_loan_recon  where dramt>0  and ty=0;
+
+select * from temp_loan_recon where cramt>0;
+update  temp_loan_recon set amt=cast(cramt as decimal(25,2)) where cramt>0;
+
+select * from temp_loan_recon where cramt<0;
+update temp_loan_recon set amt=cast(dramt as decimal(25,2))  where dramt>0;
+
+select * from temp_loan_recon where amt=(null)
+
+drop table temp_m_loan
+
+create table temp_m_loan
+select * from m_loan
+
+alter table temp_m_loan add PRIMARY key (account_no)
+
+--update nucb.temp_loan_recon a,nucbbiz.m_loan b set a.id=b.id where a.acno=b.account_no;
+update temp_loan_recon a,temp_m_loan b set a.id=b.id where a.acno=b.account_no ;
+
+
+select * from temp_loan_recon where id is null;
+
+update temp_loan_recon a set a.appuser_id=(null);
+
+update temp_loan_recon a, m_appuser b set a.appuser_id=b.id where a.EnterBy=b.username;
+select * from temp_loan_recon a where  appuser_id is null;
+
+update temp_loan_recon a set a.appuser_id=1 where  appuser_id is null;
+
+select * from temp_loan_recon  where approved_id is  null;
+update temp_loan_recon a, m_appuser b set a.approved_id=b.id where a.authby=b.username;
+update temp_loan_recon a set a.approved_id=1 where  approved_id is null;
+
+select distinct authby from temp_loan_recon  where approved_id is  null;
+select * from temp_loan_recon  where approved_id is  null;
+
+                
+alter table temp_loan_recon add ac_gl_head varchar(12);
+
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+select * from temp_loan_recon;
+select * from m_product_loan
+select * from acc_gl_account
+select * from acc_product_mapping where product_type=601 and acc_product_mapping.financial_account_type=2
+select * from acc_product_mapping where product_type=602 and acc_product_mapping.financial_account_type=2
+
+alter table temp_loan_recon add deposit_type_enum int;
+alter table temp_loan_recon add product_id int;
+
+update temp_loan_recon a inner join temp_m_loan b on a.acno = b.account_no set a.deposit_type_enum = b.deposit_type_enum,a.product_id=b.product_id
+
+select * from temp_loan_recon;
+
+----------------------------------------------------------------------------------------
+
+drop table m_acc_gl_account
+create table m_acc_gl_account
+select * from acc_gl_account  where account_no is not null
+
+alter table m_acc_gl_account add primary key (account_no)
+
+***************************************
+alter table m_acc_gl_account add map_gl varchar(20)
+
+select * from temp_recon
+select * from acc_gl_account
+select * from dbo.gl_table
+select * from dbo.accounttype
+
+update m_acc_gl_account set map_gl = concat(office_id,gl_code)
+
+select * from m_acc_gl_account
+alter table m_acc_gl_account drop primary key
+alter table m_acc_gl_account add primary key(map_gl)
+
+
+
+
+----------------------------------------------------------------------------------------
+
+select a.product_id,a.gl_account_id,b.gl_code from acc_product_mapping a left join finvest.acc_gl_account b on a.gl_account_id =b.id where product_type=601 and a.financial_account_type=2
+
+select 
+
+update temp_loan_recon a set a.ac_gl_head = '10110019' where product_id=1;
+update temp_loan_recon a set a.ac_gl_head = '10110020' where product_id=2;
+update temp_loan_recon a set a.ac_gl_head = '10110021' where product_id=3;
+update temp_loan_recon a set a.ac_gl_head = '10110022' where product_id=4;
+update temp_loan_recon a set a.ac_gl_head = '10110039' where product_id=5;
+update temp_loan_recon a set a.ac_gl_head = '10110040' where product_id=6;
+update temp_loan_recon a set a.ac_gl_head = '10110041' where product_id=7;
+update temp_loan_recon a set a.ac_gl_head = '10110020' where product_id=11;
+
+alter table temp_loan_recon add dest_newbranch int;
+
+alter table temp_loan_recon add gl_id_map_head bigint;
+
+update temp_loan_recon set gl_id_map_head = concat(dest_newbranch,ac_gl_head)
+
+update temp_loan_recon a ,m_acc_gl_account b set a.acc_gl_id=b.id where a.gl_id_map_head=b.map_gl;
+
+select * from temp_loan_recon
+
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+select * from temp_loan_recon
+
+drop table temp_loan_recon_m_transaction
+CREATE TABLE temp_loan_recon_m_transaction
+SELECT id as loan_id,case when org_brnid='2' then 2 ELSE 1 END AS office_id,case when dest_brnid='2' then '2' ELSE 1 END AS to_office_id,recno as txn_ref_no,trsno as batchno,
+(NULL) as payment_detail_id,CASE WHEN TranType=0 THEN 1 WHEN TranType= 2 THEN 2 WHEN TranType = 1 THEN 3 ELSE 2 END AS transaction_mode_enum,CASE WHEN ty=0 THEN 1 ELSE 2 END AS transaction_type_enum,
+case when ((TranDesc = 0 || TranDesc = 77 || TranDesc = 11) && ty = 0) then 1 when 
+((TranDesc = 0 || TranDesc = 77 || TranDesc = 11) && ty = 1) then 2 when TranDesc = 118 then 4 when TranDesc = 71 then 6 
+when TranDesc = 110 then 7 when TranDesc = 6 then 20 when TranDesc = 1 then 21 when TranDesc = 101 then 24 
+when TranDesc = 9 then 28 when (TranDesc = 5 || TranDesc = 7 || TranDesc = 8 || TranDesc = 21 || TranDesc = 22 
+|| TranDesc = 23 || TranDesc = 24 || TranDesc = 26 || TranDesc = 27 || TranDesc = 29 || TranDesc = 30 
+|| TranDesc = 31 || TranDesc = 70 || TranDesc = 75 || TranDesc = 78 || TranDesc = 79 || TranDesc = 108 
+|| TranDesc = 109 || TranDesc = 111 || TranDesc = 112 || TranDesc = 114 || TranDesc = 115 || TranDesc = 116 
+|| TranDesc = 117 || TranDesc = 119 || TranDesc = 120 || TranDesc = 121 || TranDesc = 122 || TranDesc = 123 
+|| TranDesc = 124 || TranDesc = 125 || TranDesc = 127 || TranDesc = 102)then 50 when (TranDesc = 3 || TranDesc = 4) then 51
+when TranDesc = 66 then 55 when (TranDesc = 57 || TranDesc = 135) then 33 when TranDesc = 72 then 59 
+when TranDesc = 73 then 60 when TranDesc = 74 then 61 when (TranDesc = 128 || TranDesc = 130 || TranDesc = 131) 
+then 19 when (TranDesc = 126 || TranDesc = 129) then 63 when TranDesc = 80 then 65 when (TranDesc = 81 
+|| TranDesc = 83) then 66 when (TranDesc = 82 || TranDesc = 84) then 67 when TranDesc = 132 then 68 
+when TranDesc = 76 then 69 when TranDesc = 134 then 78 when TranDesc = 133 then 77 when TranDesc = 2 then 79
+when TranDesc = 113 then 80 when TranDesc = 85 then 53 end as tAct,
+case when (TranDesc = 0 || TranDesc = 71 || TranDesc = 110 || TranDesc = 77 
+|| TranDesc = 6 || TranDesc = 1 || TranDesc = 101 || TranDesc = 9 || TranDesc = 27 || TranDesc = 123 
+|| TranDesc = 3 || TranDesc = 4 || TranDesc = 66 || TranDesc = 33 || TranDesc = 135 || TranDesc = 72 
+|| TranDesc = 73 || TranDesc = 74 || TranDesc = 128 || TranDesc = 130 || TranDesc = 131 || TranDesc = 126 
+|| TranDesc = 129 || TranDesc = 80 || TranDesc = 81 || TranDesc = 82 || TranDesc = 83 || TranDesc = 84 || TranDesc = 132 
+|| TranDesc = 76 || TranDesc = 133 || TranDesc = 134 || TranDesc = 2 || TranDesc = 113 || TranDesc = 11) then 0 when (TranDesc = 118 
+|| TranDesc = 29) then 17 when TranDesc = 5 then 17 when TranDesc = 7 then 15 when TranDesc = 8 then 20
+when TranDesc = 21 then 20 when TranDesc = 22 then 25 when TranDesc = 23 then 19 when TranDesc = 24 then 7 
+when TranDesc = 26 then 15 when TranDesc = 30 then 26 when TranDesc = 31 then 25 when TranDesc = 102 then 31
+when TranDesc = 70 then 12 when TranDesc = 75 then 12 when TranDesc = 78 then 24 when TranDesc = 79 then 23 when TranDesc = 108 then 19 
+when TranDesc = 109 then 15 when TranDesc = 111 then 16 when TranDesc = 112 then 1 when TranDesc = 114 then 2 
+when TranDesc = 115 then 3 when TranDesc = 116 then 18 when TranDesc = 117 then 1 when TranDesc = 119 then 22
+when TranDesc = 120 then 7 when TranDesc = 121 then 11 when TranDesc = 122 then 10 when TranDesc = 124 then 20 
+when TranDesc = 125 then 9 when TranDesc = 127 then 14 when TranDesc = 85 then 53 end as tDesc,
+ CASE WHEN ((tranDesc = 118 || tranDesc = 70
+|| tranDesc = 75) && (Details LIKE '%ATM%')) THEN 4 WHEN ((tranDesc = 76 || tranDesc = 127) &&
+(Details LIKE '%IMPS%')) THEN 3 WHEN (enterby = 'SYS' && authby ='SYS') THEN 2 ELSE 1 END AS channel_id,
+CAST(payby AS UNSIGNED) AS payby_enum,instno AS cheque_no,InstDt AS cheque_date,Details as remarks,(NULL)as contra_ref_id,FALSE as is_reversed,
+DATE(dt) AS transaction_date,
+DATE(valuedt) AS value_date,amt as amount,0.0 AS overdraft_amount_derived,DATE(dt) AS balance_end_date_derived,
+(NULL) as balance_number_of_days_derived,balance as running_balance_derived ,(null) as cumulative_balance_derived,
+DATE(dt) as created_date,time(dt) as created_time,appuser_id,'Y' AS approved_flag,  approved_id ,
+DATE(TRANTIME)as approved_date,TIME(TRANTIME) as approved_time, false as is_manual,(null) as release_id_of_hold_amount,
+false as is_returned,true as include_in_balance,acc_gl_id as vch_no,(null) as ref_id
+from temp_loan_recon order by dt,recno;
+
+select * from m_loan_transaction
+truncate table m_loan_transaction;
+alter table m_loan_transaction auto_increment=0;
+SET FOREIGN_KEY_CHECKS=0;
+
+drop table temp_m_loan_transaction;
+create table temp_m_loan_transaction like m_loan_transaction
+
+select * from temp_loan_recon_m_transaction where amount is null  -- (-245)
+
+INSERT INTO m_loan_transaction(loan_id,office_id,to_office_id,txn_ref_no,batch_no,payment_detail_id,is_reversed,
+external_id,transaction_mode_enum,transaction_type_enum,transaction_activity_enum,transaction_desc_enum,channel_id,
+payby_enum,cheque_no,cheque_date,remarks,contra_ref_id,transaction_date,value_date,amount,is_manual,principal_portion_derived,
+interest_portion_derived,fee_charges_portion_derived,penalty_charges_portion_derived,
+overpayment_portion_derived,unrecognized_income_portion,outstanding_loan_balance_derived,submitted_on_date,
+manually_adjusted_or_reversed,created_date,created_time,appuser_id,approved_flag,approved_id,approved_date,
+approved_time,is_returned,include_in_balance,vch_no,ref_id)
+select 
+loan_id,office_id,to_office_id,txn_ref_no,batchno,payment_detail_id,is_reversed,
+(null),transaction_mode_enum,transaction_type_enum,tAct,tDesc,channel_id,
+payby_enum,cheque_no,cheque_date,remarks,contra_ref_id,transaction_date,value_date,amount,is_manual,0,
+0,0,0,	
+(null),(null),(null),transaction_date,
+(null),created_date,created_time,appuser_id,approved_flag,approved_id,approved_date,
+approved_time,false,include_in_balance,vch_no,ref_id from temp_loan_recon_m_transaction order by transaction_date;
+
+set foreign_key_checks=0
+
+select * from m_loan_transaction
+select * from finvest.r_enum_value
+update m_loan_transaction set transaction_activity_enum = 52 where transaction_activity_enum = 50
+
+-------------159569
+
+select * from m_loan_transaction
+
+INSERT INTO acc_gl_journal_entry(account_id,reversal_id,currency_code,transaction_id,loan_transaction_id,
+savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,transaction_date,type_enum,
+amount,description,entity_type_enum,entity_id,createdby_id,lastmodifiedby_id,created_date,created_time,
+lastmodified_date,is_running_balance_calculated,office_running_balance,organization_running_balance,
+payment_details_id,share_transaction_id,batch_no,from_office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_user_id,approved_time)
+
+select 
+vch_no,(NULL),'INR',CONCAT('l',id),id ,
+(null),(NULL),false,(NULL),FALSE,transaction_date,transaction_type_enum,
+amount,remarks,601,loan_id,appuser_id,appuser_id,created_date,created_time,
+approved_date,0,0.0,0.0,
+(null),(null),batch_no,office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_id,approved_time from m_loan_transaction  where loan_id IN
+(select id from m_loan where deposit_type_enum=601);
+
+select count(*) from m_loan_transaction  where loan_id IN
+(select id from m_loan where deposit_type_enum=601);  -- 13323
+
+select * from acc_gl_journal_entry where acc_gl_journal_entry.entity_type_enum in (602,601)
+
+INSERT INTO acc_gl_journal_entry(account_id,reversal_id,currency_code,transaction_id,loan_transaction_id,
+savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,transaction_date,type_enum,
+amount,description,entity_type_enum,entity_id,createdby_id,lastmodifiedby_id,created_date,created_time,
+lastmodified_date,is_running_balance_calculated,office_running_balance,organization_running_balance,
+payment_details_id,share_transaction_id,batch_no,from_office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_user_id,approved_time)
+
+select 
+vch_no,(NULL),'INR',CONCAT('l',id),id ,
+(NULL),(NULL),false,(NULL),FALSE,transaction_date,transaction_type_enum,
+amount,remarks,602,loan_id,appuser_id,appuser_id,created_date,created_time,
+approved_date,0,0.0,0.0,
+(null),(null),batch_no,office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_id,approved_time from m_loan_transaction  where loan_id IN
+(select id from m_loan where deposit_type_enum=602);  							
+							
+select count(*) from m_loan_transaction  where loan_id IN
+(select id from m_loan where deposit_type_enum=602);  -- 142
+
+
+select * from acc_gl_journal_entry  where transaction_id like '%l%'
+
+
+------------------------ cash loan--------------------
+
+drop table m_temp_loan_recon_cash
+
+create table m_temp_loan_recon_cash 
+select *  from m_loan_transaction where transaction_mode_enum=1
+
+select count(*)  from m_loan_transaction where transaction_mode_enum=1 and transaction_type_enum=1
+select * from m_loan where id in (select loan_id  from m_loan_transaction where transaction_mode_enum=1 and transaction_type_enum=2)
+select * from m_product_loan where id in (select product_id from m_loan where id in (select loan_id  from m_loan_transaction where transaction_mode_enum=1 and transaction_type_enum=2))
+
+
+select * from temp_loan_recon where org_brnid<>dest_brnid and trantype=0
+select * from m_ca_recon_cash where transaction_date='20210416' and amount=1200
+
+
+select * from m_temp_loan_recon_cash  where office_id<>to_office_id;
+select * from m_acc_gl_account where name='CASH IN HAND'
+
+UPDATE  m_temp_loan_recon_cash SET vch_no=(NULL);
+UPDATE  m_temp_loan_recon_cash a,acc_gl_account b set a.vch_no=b.id where a.office_id=b.office_id and b.name='CASH IN HAND';
+
+
+------------- loan_cash_entires-----------------------
+
+
+select count(*) from m_temp_loan_recon_cash where  transaction_mode_enum=1 and transaction_type_enum=1     -- 45648
+
+select * from m_temp_loan_recon_cash
+select * from m_loan
+
+select * from m_loan  where product_id in 
+(select id from m_product_loan  where deposit_type_enum=601)
+
+INSERT INTO acc_gl_journal_entry(account_id,reversal_id,currency_code,transaction_id,loan_transaction_id,
+savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,transaction_date,type_enum,
+amount,description,entity_type_enum,entity_id,createdby_id,lastmodifiedby_id,created_date,created_time,
+lastmodified_date,is_running_balance_calculated,office_running_balance,organization_running_balance,
+payment_details_id,share_transaction_id,batch_no,from_office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_user_id,approved_time)
+
+select 
+vch_no,(NULL),'INR',CONCAT('tlc',id),id,
+(NULL),(NULL),false,(NULL),FALSE,transaction_date,2,
+amount,remarks,601,loan_id,appuser_id,appuser_id,created_date,created_time,
+approved_date,0,0.0,0.0,
+(null),(null),batch_no,office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_id,approved_time from m_temp_loan_recon_cash where  transaction_mode_enum=1 and transaction_type_enum=1  and loan_id in 
+(select id  from  m_loan  where product_id in 
+(select id from m_product_loan  where deposit_type_enum=601))
+
+
+INSERT INTO acc_gl_journal_entry(account_id,reversal_id,currency_code,transaction_id,loan_transaction_id,
+savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,transaction_date,type_enum,
+amount,description,entity_type_enum,entity_id,createdby_id,lastmodifiedby_id,created_date,created_time,
+lastmodified_date,is_running_balance_calculated,office_running_balance,organization_running_balance,
+payment_details_id,share_transaction_id,batch_no,from_office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_user_id,approved_time)
+
+select 
+vch_no,(NULL),'INR',CONCAT('dlc',id),id,
+(NULL),(NULL),false,(NULL),FALSE,transaction_date,2,
+amount,remarks,602,loan_id,appuser_id,appuser_id,created_date,created_time,
+approved_date,0,0.0,0.0,
+(null),(null),batch_no,office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_id,approved_time from m_temp_loan_recon_cash where  transaction_mode_enum=1 and transaction_type_enum=1  and loan_id in 
+(select id  from  m_loan  where product_id in 
+(select id from m_product_loan  where deposit_type_enum=602))
+
+
+INSERT INTO acc_gl_journal_entry(account_id,reversal_id,currency_code,transaction_id,loan_transaction_id,
+savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,transaction_date,type_enum,
+amount,description,entity_type_enum,entity_id,createdby_id,lastmodifiedby_id,created_date,created_time,
+lastmodified_date,is_running_balance_calculated,office_running_balance,organization_running_balance,
+payment_details_id,share_transaction_id,batch_no,from_office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_user_id,approved_time)
+
+select 
+vch_no,(NULL),'INR',CONCAT('tlc',id),id,
+(NULL),(NULL),false,(NULL),FALSE,transaction_date,1,
+amount,remarks,601,loan_id,appuser_id,appuser_id,created_date,created_time,
+approved_date,0,0.0,0.0,
+(null),(null),batch_no,office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_id,approved_time from m_temp_loan_recon_cash  where transaction_mode_enum=1 and transaction_type_enum=2  and loan_id in 
+(select id  from  m_loan  where product_id in 
+(select id from m_product_loan  where deposit_type_enum=601))
+
+INSERT INTO acc_gl_journal_entry(account_id,reversal_id,currency_code,transaction_id,loan_transaction_id,
+savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,transaction_date,type_enum,
+amount,description,entity_type_enum,entity_id,createdby_id,lastmodifiedby_id,created_date,created_time,
+lastmodified_date,is_running_balance_calculated,office_running_balance,organization_running_balance,
+payment_details_id,share_transaction_id,batch_no,from_office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_user_id,approved_time)
+
+select 
+vch_no,(NULL),'INR',CONCAT('dlc',id),id,
+(NULL),(NULL),false,(NULL),FALSE,transaction_date,1,
+amount,remarks,602,loan_id,appuser_id,appuser_id,created_date,created_time,
+approved_date,0,0.0,0.0,
+(null),(null),batch_no,office_id,to_office_id,txn_ref_no,value_date,
+channel_id,transaction_desc_enum,transaction_mode_enum,transaction_activity_enum,payby_enum,approved_flag,
+approved_id,approved_time from m_temp_loan_recon_cash  where transaction_mode_enum=1 and transaction_type_enum=2  and loan_id in 
+(select id  from  m_loan  where product_id in 
+(select id from m_product_loan  where deposit_type_enum=602))
+
+update m_loan_transaction set  include_in_balance = 1
+
+
+
+
+
+
+
+select * from acc_gl_account
+
+INTEREST RECEIVABLE E-RICKSHAW LOAN
+INTEREST RECEIVABLE BUSINESS LOAN
+INTEREST RECEIVABLE PERSONAL LOAN
+INTEREST RECEIVABLE IPOD
+	
+select * from finvest.r_enum_value
+
+
+select * from raipurbiz1.tenant_server_connections
+
+select * from finvest.m_savings_product
+/////////////////////////////////////////// CLIENT MASTER DETAILS
+drop table Customerid_data;
+create table Customerid_data
+(
+Customerid varchar(30),
+Title varchar(40),
+Customer_name varchar(100),
+Address_line1 varchar(500),
+Address_Line2 varchar(500),
+City varchar(50),
+State varchar(100),
+Pincode varchar(30),
+Pan_Number varchar(100),
+Aadhar_Number varchar(50),
+Driving_Licence varchar(50),
+voterid_number varchar(50),
+Mobile_number varchar(50),
+Create_date varchar(100),
+Entity_type varchar(30),
+Company_Registration_Number varchar(30),
+CIN varchar(50),
+date_of_birth varchar(30)
+);
+
+select * from Customerid_data where Address_line1 like '%S/O%';
+select * from Customerid_data where Address_line1 like '%W/O%';
+select * from Customerid_data where Address_line1 like '%D/O%';
+alter table Customerid_data add title varchar(10) after Customerid;
+
+select substring(Customer_name,1,length(substring_index(Customer_name,' ',1))),Customer_name from Customerid_data
+select replace(Customer_name,title,'.'),Customer_name from Customerid_data
+
+update Customerid_data set title = substring(Customer_name,1,length(substring_index(Customer_name,' ',1))) where length(substring_index(Customer_name,' ',1))<4
+update Customerid_data set Customer_name = replace(Customer_name,title,'')
+update Customerid_data set Customer_name = ltrim(Customer_name);
+update Customerid_data set Customer_name = rtrim(Customer_name);
+update Customerid_data set title = 'Mr' where Address_line1 like '%S/O%';
+update Customerid_data set title = 'Mrs' where Address_line1 like '%W/O%';
+update Customerid_data set title = 'MISS' where Address_line1 like '%D/O%';
+
+
+select Create_date,length(Create_date) from Customerid_data
+select distinct length(Create_date) from Customerid_data  -- 3,8,10
+alter table Customerid_data add activation_date date;
+select Create_date,activation_date from Customerid_data where length(Create_date)=8
+select Create_date,activation_date from Customerid_data where length(Create_date)=10
+select Create_date,activation_date,concat(substring(Create_date,7,4),"-",substring(Create_date,4,2),"-",substring(Create_date,1,2)) from Customerid_data where length(Create_date)=10
+select Create_date,activation_date,concat(substring(Create_date,5,4),"-",substring(Create_date,3,2),"-",substring(Create_date,1,2)) from Customerid_data where length(Create_date)=8
+update Customerid_data set activation_date = '1900-01-01' where length(Create_date)=3
+update Customerid_data set activation_date = concat(substring(Create_date,5,4),"-",substring(Create_date,3,2),"-",substring(Create_date,1,2)) where length(Create_date)=8
+update Customerid_data set activation_date = concat(substring(Create_date,7,4),"-",substring(Create_date,4,2),"-",substring(Create_date,1,2)) where length(Create_date)=10
+
+select * from Customerid_data
+select * from m_client
+-- if have merital status then update accordingly 996.
+select * from jagdalpur.m_code_value where code_id=42 -- title
+select * from jagdalpur.m_code_value where code_id=43 -- merital status
+select * from jagdalpur.m_code_value where code_id=44 -- pan details
+
+select Pan_Number from Customerid_data
+update Customerid_data set Pan_Number = ltrim(Pan_Number)
+update Customerid_data set Pan_Number = rtrim(Pan_Number)
+update Customerid_data set Pan_Number = '' where Pan_Number='APPLY'
+update Customerid_data set Pan_Number = '' where Pan_Number='PRADEEP KASHYAP'
+select distinct length(Pan_Number) from Customerid_data -- (0,4,9,10,11,24,28,30)
+select Pan_Number from Customerid_data where length(Pan_Number) in (4,9)
+select Pan_Number from Customerid_data where length(Pan_Number) in (30)
+
+select date_of_birth from Customerid_data
+select distinct length(date_of_birth) from Customerid_data
+select date_of_birth,length(date_of_birth) from Customerid_data where length(date_of_birth)=4
+update Customerid_data set date_of_birth = '' where length(date_of_birth)=4;
+
+select date_of_birth,length(date_of_birth),concat(substring(date_of_birth,6,4),"-","0",substring(date_of_birth,1,1),"-",substring(date_of_birth,3,2)) 
+from Customerid_data where length(date_of_birth)=9
+
+select date_of_birth,concat(substring(date_of_birth,6,4),"-","0",substring(date_of_birth,1,1),"-",substring(date_of_birth,3,2))  from Customerid_data where length(date_of_birth) = 9
+update Customerid_data set date_of_birth=concat(substring(date_of_birth,6,4),"-","0",substring(date_of_birth,1,1),"-",substring(date_of_birth,3,2))  where length(date_of_birth) = 9
+
+select date_of_birth,concat(substring(date_of_birth,5,4),"-","0",substring(date_of_birth,3,1),"-","0",substring(date_of_birth,1,1)) from Customerid_data where length(date_of_birth) = 8
+update Customerid_data set date_of_birth=concat(substring(date_of_birth,5,4),"-","0",substring(date_of_birth,3,1),"-","0",substring(date_of_birth,1,1)) where length(date_of_birth) = 8
+
+select date_of_birth,date_of_birth from Customerid_data where length(date_of_birth) = 10
+
+select date_of_birth,concat(substring(date_of_birth,7,4),"-",substring(date_of_birth,4,2),"-","0",substring(date_of_birth,1,1)) from Customerid_data 
+where length(date_of_birth) = 10 and date_of_birth not like '%/%' and locate('-',date_of_birth,1)=3
+
+select date_of_birth,concat(substring(date_of_birth,7,4),"-",substring(date_of_birth,4,2),"-","0",substring(date_of_birth,1,1)) from Customerid_data 
+where length(date_of_birth) = 10 and date_of_birth not like '%/%' and length(substring_index(date_of_birth,'-',1))=2
+
+update Customerid_data set date_of_birth = concat(substring(date_of_birth,7,4),"-",substring(date_of_birth,4,2),"-","0",substring(date_of_birth,1,1)) 
+where length(date_of_birth) = 10 and date_of_birth not like '%/%' and length(substring_index(date_of_birth,'-',1))=2
+
+select date_of_birth,concat(substring(date_of_birth,7,4),"-",substring(date_of_birth,1,2),"-",substring(date_of_birth,4,2)) from Customerid_data 
+where length(date_of_birth) = 10 and date_of_birth like '%/%'
+
+update Customerid_data set date_of_birth = concat(substring(date_of_birth,7,4),"-",substring(date_of_birth,1,2),"-",substring(date_of_birth,4,2)) 
+where length(date_of_birth) = 10 and date_of_birth like '%/%'
+
+select * from m_client
+alter table m_client auto_increment=653;
+
+
+INSERT INTO m_client (account_no, external_id, status_enum, sub_status, activation_date, activation_time, office_joining_date, office_id, transfer_to_office_id, staff_id, 
+client_prefix_id, firstname, middlename, lastname, fullname, display_name, father_first_name, father_middle_name, father_last_name, mother_first_name, mother_middle_name, 
+mother_last_name, marital_id, is_spouse, spouse_prefix_id, spouse_first_name, spouse_middle_name, spouse_last_name, gst_no, pan_gir_id, pan_gir_no, virtual_id, ckyc_no, 
+nationality_id, residential_status_id, occupation_id, account_type_id, constitution_id, isd_code, mobile_no, is_staff, gender_cv_id, date_of_birth, is_minor, guardian_id, 
+account_holder_type_flag_id, account_holder_type_id, legal_incorp_place, legal_commencement_date, legal_incorp_country, legal_tax_residence_country, image_id, 
+closure_reason_cv_id, closedon_date, updated_by, updated_on, updated_time, submittedon_time, submittedon_date, submittedon_userid, activatedon_userid, closedon_userid, 
+default_savings_product, default_savings_account, client_type_cv_id, client_classification_cv_id, reject_reason_cv_id, rejectedon_date, rejectedon_userid, withdraw_reason_cv_id, 
+withdrawn_on_date, withdraw_on_userid, reactivated_on_date, reactivated_on_userid, legal_form_enum, reopened_on_date, reopened_by_userid, email_address, suspend_reason_id, 
+itr_return_flag) 
+select Customerid, null, 300, 1, activation_date, '00:00:00', activation_date, 2, null, null,(select id from m_code_value mcv where mcv.code_value=cd.title and mcv.code_id=42) 
+as titl,Customer_name, '', '', Customer_name, Customer_name, '', '', '', '', '', '', 996, null, null, null, null, null, '',case when length(Pan_Number) in (9,10,11) 
+then 999 else 1000 end , case when length(Pan_Number) in (9,10,11) then Pan_Number else '' end, '', '',175, 1001, 0, 0, 19, '91', Mobile_number, 0, 3, 
+case when date_of_birth='' then (null) else date_of_birth end, null, null, null, null, '', 
+null, 175, 175, null, null, null, 1, null, null, '00:00:00',activation_date,1, 1, null, null, null,null, 2655, null, null, null, null, null, null, null, null, 
+case when Entity_type='Individual' then 92 else 93 end, null, null, '', null, 'N' from Customerid_data  cd;
+
+select * from m_client where length(account_no)=8
+update m_client set account_no = substring(account_no,3,6) where length(account_no)=8;
+
+///////////////////////////////////// CLIENT MIS DETAILS
+
+select * from m_client_mis
+
+INSERT INTO m_client_mis (client_id, thresold_txn_limit, thresold_updation_date, client_updation_date, doc_type_submitted, operational_risk_rating, 
+rating_ason, income_range, 
+networth, networth_ason, education_qualification, politicaly_exposed, salary)
+select id, 0.00, activation_date, activation_date, 1050, 1053, activation_date, null, 0.00, '1900-01-01 00:00:00', null, 1067, 0.00 from m_client where id>653;
+
+select * from m_client_mis;
+
+///////////////////////////////////// CLIENT ADDRESS
+select * from m_code where id=39
+select * from jagdalpur.m_code_value where code_id=39 -- title
+alter table Customerid_data add district varchar(100);
+select * from jagdalpur.m_address
+select city from Customerid_data
+select distinct city from Customerid_data
+select * from Customerid_data where city='n/a';
+select distinct Pincode from Customerid_data where city='n/a';
+update Customerid_data set district='Nagaur',city='Jodhpur',state='RAJASTHAN' where pincode='341028'
+update Customerid_data set district = 'Ghaziabad' where city='Ghaziabad';
+update Customerid_data set district = 'Ghaziabad' where city='Rajnagar';
+update Customerid_data set district = 'New Delhi' where city in ('Delhi','New Delhi');
+update Customerid_data set district = 'GAUTAM BUDDHA NAGAR' where city='NOIDA';
+update Customerid_data set district = 'GAUTAM BUDDHA NAGAR' where city='Gautam Buddha Nagar';
+update Customerid_data set district = 'BULANDSHAHR' where city='Sikandrabad';
+update Customerid_data set district = 'MUZAFFARNAGAR' where city='MUZAFFARNAGAR';
+
+select * from Customerid_data where state is null
+select * from Customerid_data where City=''
+update Customerid_data set state='NEW DELHI' where city='';
+update Customerid_data set state='DELHI' where state='New Delhi';
+update Customerid_data set state='UTTAR PRADESH' where state='UP';
+select * from jagdalpur.m_code_value where code_id=39 -- District
+select * from jagdalpur.m_code_value where code_id=27 -- State
+select * from jagdalpur.m_code_value where code_id=41 -- AddressCommunicationType
+
+select * from m_address where id in (1,607)
+
+INSERT INTO m_address (type, street, address_line_1, address_line_2, address_line_3, town_village, city, county_district, state_province_id, country_id, postal_code, phone, 
+fax, email, is_juri_address, juri_tin, juri_birth_place, juri_state, juri_birth_country, correspondence_address_flag_id, juri_address_flag_id, latitude, longitude, created_by, 
+created_on, created_time, updated_by, updated_on, updated_time)
+select 58, '', Address_line1, case when Address_Line2='n/a' then '' else Address_Line2 end, '', City, City, (select id from m_code_value mcv 
+where mcv.code_description=cd.district and mcv.code_id=39), (select id from m_code_value mcv where mcv.code_description=cd.State and mcv.code_id=27),
+ 175, Pincode, '', '', '', '2', '', '', '', null,null, null, '0E-8', '0E-8', 1, activation_date, null, 1, null, null from Customerid_data cd; -- Parmanent
+
+select * from m_address
+select * from m_client_address
+
+INSERT INTO m_client_address(client_id,address_id,address_type_id,is_active)
+select id,@a:=@a+1,1341,1 from m_client,(select @a:= 1306) AS a where id>653 order by id
+
+ alter table m_client_address auto_increment=0        
+ alter table m_address auto_increment=1463
+            
+INSERT INTO m_address (type, street, address_line_1, address_line_2, address_line_3, town_village, city, county_district, state_province_id, country_id, postal_code, phone, 
+fax, email, is_juri_address, juri_tin, juri_birth_place, juri_state, juri_birth_country, correspondence_address_flag_id, juri_address_flag_id, latitude, longitude, created_by, 
+created_on, created_time, updated_by, updated_on, updated_time)
+select 58, '', Address_line1, case when Address_Line2='n/a' then '' else Address_Line2 end, '', City, City, (select id from m_code_value mcv 
+where mcv.code_description=cd.district and mcv.code_id=39), (select id from m_code_value mcv where mcv.code_description=cd.State and mcv.code_id=27),
+ 175, Pincode, '', '', '', '2', '', '', '', null,1045, null, '0E-8', '0E-8', 1, activation_date, null, 1, null, null from Customerid_data cd; -- correspondense
+
+alter table m_client_address auto_increment=606
+select * from m_client_address where address_id>1562 -- 1562
+
+INSERT INTO m_client_address(client_id,address_id,address_type_id,is_active)
+select id,@a:=@a+1,1347,1 from m_client,(select @a:= 1561) AS a where id>653 order by id
+             
+             
+select * from m_client where id=794
+select * from m_client_address where client_id=794
+select * from finvest.m_address where id in (1447,1702)
+
+///////////////////////////////////////// CLIENT DOCUMENT;
+
+select * from m_document
+select * from m_client_identifier
+
+
+// riapur example for understanding
+select * from m_document where parent_entity_id=98497
+select * from m_client_identifier where client_id=98497
+
+select * from m_code where id=31; -- CustomerIndividualIdentity
+select * from m_code where id=32; -- CustomerIndividualAddressProof
+select * from m_code where id=33; -- CustomerFirmIdentity
+select * from m_code where id=34; -- CustomerFirmAddressProof
+
+select * from m_code_value where code_id=30;
+select * from m_code_value where code_id=31;
+select * from m_code_value where code_id=32;
+select * from m_code_value where code_id=33;
+select * from m_code_value where code_id=34;
+
+
+select * from m_client where id=98516;
+--------------------------------------- for clientSignature/clientImage
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum) 
+select 'clients', id, 'clientSignature', 'clientSignature.xml', 0, 'application/xml', 'MIG', '/opt/documents/clients/', 1 from  m_client where id>653;
+
+select * from m_document
+alter table m_document auto_increment=606
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum) 
+select 'clients', id, 'clientImage', 'clientImage.xml', 0, 'application/xml', 'MIG', '/opt/documents/clients/', 1 from  m_client where id>653;
+
+drop table Documents;
+create table Documents
+select cast(@a:=@a+1 as signed) as id,customerid,Aadhar_Number,Driving_Licence,voterid_number,Company_Registration_Number,CIN,activation_date,Entity_type 
+from finvest.Customerid_data,(select @a:= 0) AS a
+
+select * from finvest.Customerid_data
+select * from Documents
+
+update Documents set customerid = substring(customerid,3,6) where length(customerid)=8;
+
+update Documents set Company_Registration_Number='' where Company_Registration_Number='n/a';
+update Documents set CIN='' where CIN='n/a';
+
+alter table Documents add custid_new int;
+update Documents a inner join m_client b on a.customerid = b.account_no set a.custid_new = b.id;
+
+update Documents set  Aadhar_Number = '' where Aadhar_Number='NOT APPLICABLE';
+update Documents set  Driving_Licence = '' where Driving_Licence='NOT APPLICABLE';
+update Documents set  voterid_number = '' where voterid_number='NOT APPLICABLE';
+
+///////////////// ADHAR NUMBER INSERT DATA
+select Aadhar_Number,concat(trim(Aadhar_Number),"A.jpg") from Documents where Aadhar_Number<>''
+
+select * from Documents where Aadhar_Number<>'';
+select * from m_document;
+
+CR000308	FQZPR4368L 
+CR000581	FPNPK8996A
+
+
+select * from m_client where account_no='CR000581'
+
+
+alter table m_document auto_increment=2676; 
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum)  
+select 'clients', custid_new, 'UID', concat(Aadhar_Number ,"A.jpg"), 0, 'image/jpeg', 'AADHAR', concat('/opt/documents/clients/',custid_new,'/'), 1 from Documents where Aadhar_Number<>'';
+
+select length(substring_index(file_name,'A',1)-1),substring(file_name,1,substring_index(file_name,'A',1)-1) from m_document where name='UID'
+
+select * from m_code_value where code_id=30;
+/*
+63	Proof Of Address
+62	Proof Of Identity
+*/
+show processlist
+
+truncate table m_client_identifier
+select * from m_client_identifier;
+select * from finvest.m_document
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 68, 62, null, (null), substring(file_name,1,length(substring_index(file_name,'A',1))), null, null, 0, null, null, 'Y', 8, 8, activation_date, 
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='UID' and parent_entity_id>653;
+
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 73, 63, null, 1341, substring(file_name,1,length(substring_index(file_name,'A',1))), null, null, 0, null, null, 'Y', 8, 8, activation_date, 
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='UID' and parent_entity_id>653;
+
+
+//////////////////////////////////// Driving_Licence INSERT DATA.
+
+select Driving_Licence,concat(trim(Driving_Licence),"A.jpg") from Documents where Driving_Licence<>''
+
+select * from Documents where Driving_Licence<>'';
+select * from m_document;
+
+alter table m_client_identifier auto_increment=0; 
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum)  
+select 'clients', custid_new, 'Driving_Licence', concat(Driving_Licence ,"D.jpg"), 0, 'image/jpeg', 'DL', concat('/opt/documents/clients/',custid_new,'/'), 1 from Documents where Driving_Licence<>'';
+
+select file_name,substring_index(file_name,'.',1),length(substring_index(file_name,'.',1))-2,substring(file_name,1,length(substring_index(file_name,'.',1))-1) from m_document where name='Driving_Licence'
+
+select * from m_code_value where code_id=30;
+/*
+63	Proof Of Address
+62	Proof Of Identity
+*/
+select * from m_code_value where code_id=31;
+select * from m_code_value where code_id=32;
+
+select * from m_client_identifier;
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 67, 62, null, (null), substring(file_name,1,length(substring_index(file_name,'.',1))-1), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='Driving_Licence';
+
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 75, 63, null, 1341, substring(file_name,1,length(substring_index(file_name,'.',1))-1), null, null, 0, null, null, 'Y', 8, 8,activation_date, 
+null from m_document  left join m_client on m_document.parent_entity_id =m_client.id  where name='Driving_Licence';
+
+
+select * from m_client_identifier
+
+//////////////////////////////////// voterid_number INSERT DATA.
+
+select * from Documents where voterid_number<>'';
+select * from m_document;
+
+alter table m_client_identifier auto_increment=0; 
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum)  
+select 'clients', custid_new, 'voterid_number', concat(voterid_number ,"V.jpg"), 0, 'image/jpeg', 'VID', concat('/opt/documents/clients/',custid_new,'/'), 1 from Documents where voterid_number<>'';
+
+select file_name,substring_index(file_name,'.',1),length(substring_index(file_name,'.',1))-2,substring(file_name,1,length(substring_index(file_name,'.',1))-1) from m_document where name='voterid_number'
+
+select * from m_code_value where code_id=30;
+/*
+63	Proof Of Address
+62	Proof Of Identity
+*/
+select * from m_code_value where code_id=31;
+select * from m_code_value where code_id=32;
+
+select * from m_client_identifier;
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 65, 62, null, (null), substring(file_name,1,length(substring_index(file_name,'.',1))-1), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='voterid_number';
+
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 76, 63, null, 1341, substring(file_name,1,length(substring_index(file_name,'.',1))-1), null, null, 0, null, null, 'Y', 8, 8,activation_date, 
+null from m_document  left join m_client on m_document.parent_entity_id =m_client.id  where name='voterid_number';
+
+
+select * from m_client_identifier where client_id=15
+select * from finvest.m_document where id in (1214,1855)
+
+//////////////  for legal firm accounts.
+
+select * from Documents where Company_Registration_Number<>'';
+select * from m_document;
+
+alter table m_client_identifier auto_increment=0; 
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum)  
+select 'clients', custid_new, 'Company_Registration_Number', concat(Company_Registration_Number ,"CRN.jpg"), 0, 'image/jpeg', 'VID', concat('/opt/documents/clients/',custid_new,'/'), 1 from Documents where Company_Registration_Number<>'';
+
+select file_name,substring_index(file_name,'.',1),length(substring_index(file_name,'.',1))-2,substring(file_name,1,length(substring_index(file_name,'.',1))-3) from m_document where name='Company_Registration_Number'
+
+select * from m_code_value where code_id=30;
+/*
+63	Proof Of Address
+62	Proof Of Identity
+*/
+select * from m_code_value where code_id=33;
+select * from m_code_value where code_id=34;
+
+select * from m_client_identifier;
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 87, 62, null, (null), substring(file_name,1,length(substring_index(file_name,'.',1))-3), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='Company_Registration_Number';
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 91, 63, null, 1341, substring(file_name,1,length(substring_index(file_name,'.',1))-3), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='Company_Registration_Number';
+
+select * from m_client_identifier where client_id=15
+select * from finvest.m_document where id in (1214,1855)
+
+select * from m_client_identifier
+
+/////////////////  CIN NUMBER
+
+select * from Documents where CIN<>'';
+select * from m_document;
+
+alter table m_client_identifier auto_increment=0; 
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum)  
+select 'clients', custid_new, 'CIN', concat(CIN ,"CIN.jpg"), 0, 'image/jpeg', 'VID', concat('/opt/documents/clients/',custid_new,'/'), 1 from Documents where CIN<>'';
+
+select file_name,substring_index(file_name,'.',1),length(substring_index(file_name,'.',1))-2,substring(file_name,1,length(substring_index(file_name,'.',1))-3) from m_document 
+where name='CIN'
+
+select * from m_code_value where code_id=30;
+/*
+63	Proof Of Address
+62	Proof Of Identity
+*/
+select * from m_code_value where code_id=33;
+select * from m_code_value where code_id=34;
+
+select * from m_client_identifier;
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 86, 62, null, (null), substring(file_name,1,length(substring_index(file_name,'.',1))-3), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='CIN';
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 90, 63, null, 1341, substring(file_name,1,length(substring_index(file_name,'.',1))-3), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='CIN';
+
+select * from m_client_identifier where client_id=15
+select * from finvest.m_document where id in (1214,1855)
+
+select * from m_client_identifier
+select * from m_npci_subsidy_registration_detail
+
+SELECT * from m_savings_account where old_account_no='108000044360'
+select * from m_client where id=89885
+
+// OTHERS DOCUMENTS
+
+
+select * from Documents where CIN<>'';
+select * from m_document;
+
+alter table m_client_identifier auto_increment=0;
+
+INSERT INTO m_document (parent_entity_type, parent_entity_id, name, file_name, size, type, description, location, storage_type_enum)  
+select 'clients', custid_new, 'Identity', concat(Driving_Licence,".jpg"), 0, 'image/jpeg', 'OTH', concat('/opt/documents/clients/',custid_new,'/'), 1 from Documents
+where Driving_Licence<>'';
+
+select file_name,substring_index(file_name,'.',1),length(substring_index(file_name,'.',1)),substring(file_name,1,length(substring_index(file_name,'.',1))) from m_document 
+where name='Identity'
+
+select * from m_code_value where code_id=30;
+/*
+63	Proof Of Address
+62	Proof Of Identity
+*/
+
+select * from m_code where id in (31,32)
+
+select * from m_code_value where code_id=31;
+select * from m_code_value where code_id=32;
+
+select * from m_client_identifier;
+
+INSERT INTO m_client_identifier (client_id, document, document_type_id, document_identity, document_key, communication_type_id, id_no, expiry_date, tin_issuing_country, 
+status, active, description, is_allow_to_upload_kyc, createdby_id, lastmodifiedby_id, created_date, lastmodified_date) 
+select parent_entity_id, m_document.id, 72, 62, null, (null), substring(file_name,1,length(substring_index(file_name,'.',1))), null, null, 0, null, null, 'Y', 8, 8, activation_date,
+null from m_document left join m_client on m_document.parent_entity_id =m_client.id  where name='Identity';
+
+select * from m_client_identifier where client_id=15
+select * from finvest.m_document where id in (1214,1855)
+
+select * from m_client_identifier
+select * from m_npci_subsidy_registration_detail
+
+SELECT * from m_savings_account where old_account_no='108000044360'
+select * from m_client where id=89885
+
+
+
+
+
+
+
+
+
+drop table loan_master
+
+create table loan_master
+(
+PRODUCT  varchar(250),
+ACNO  varchar(25),
+CUSTNAME varchar(100),
+OPENINGDT varchar(50),
+INTDEPOSIT decimal(25,2),
+SACTION_AMOUNT decimal(25,2),
+SANCTION_DATE varchar(50),
+PERIOD int(50),
+INSTALL_AMOUNT decimal(25,2),
+INSTALLMENT_START_DATE varchar(50),
+CUSTOMERID_PRIMARY varchar(50),
+CUSTOMERID_COBORROWER_1 varchar(50),
+CUSTOMERID_COBORROWER_2 varchar(50),
+CUSTOMERID_COBORROWER_3 varchar(50),
+CUSTOMERID_SURITY1 varchar(50),
+CUSTOMERID_SURITY2 varchar(50),
+CUSTOMERID_SURITY3 varchar(50),
+LOAN_STATUS varchar(50),
+NPA_MARKING_DATE varchar(50)
+);
+
+select * from loan_master
+
+select * from finvest.m_loan
+select * from finvest.m_product_loan
+/*
+E RICKSHAW LOAN	E RICKSHAW LOAN
+BUSINESS LOAN	BUSINESS LOAN
+PERSONAL LOAN	PERSONAL LOAN
+IPOD	IPOD
+*/
+
+select * from finvest.m_loan_arrears_aging
+select * from finvest.m_loan_borrower_details    -- Done
+select * from finvest.m_loan_disbursement_detail
+select * from finvest.m_loan_repayment_schedule  -- Done
+select * from finvest.m_loan_security
+select * from finvest.m_loan_security_wise_roi
+select * from finvest.m_product_loan
+select * from finvest.m_loan_transaction
+
+alter table loan_master add column product_id int;
+select distinct PRODUCT from loan_master
+/*
+Business Loan â€“ General                                   --  BUSINESS LOAN
+Commercial Vehicle Loan                                   --  ?
+E-RICKSHAW LOAN                                           --  E RICKSHAW LOAN
+Medium term loan (period above 1 year and up to 3 years)  --  ?
+Personal Loan                                             --  PERSONAL LOAN  
+Property Loan                                             --  ?
+Unsecured business loan                                   --  BUSINESS LOAN
+*/
+select * from loan_master where PRODUCT = 'Unsecured business loan'
+update loan_master set product_id = 1 where PRODUCT='E-RICKSHAW LOAN';
+update loan_master set product_id = 2 where PRODUCT in ('Business Loan â€“ General','Unsecured business loan');
+update loan_master set product_id = 6 where PRODUCT in ('Medium term loan (period above 1 year and up to 3 years)');
+update loan_master set product_id = 3 where PRODUCT in ('Personal Loan');
+update loan_master set product_id = 7 where PRODUCT in ('Property Loan');
+update loan_master set product_id = 5 where PRODUCT in ('Commercial Vehicle Loan');
+update loan_master set product_id = 11 where PRODUCT in ('Unsecured business loan');
+select * from acc_gl_account
+
+2  -- doubt.
+3  -- sub - standard.
+1  -- standard.
+
+select *,min_overdraft_for_interest_calculation from raipurbiz.m_savings_product where m_savings_product.allow_overdraft=1
+
+select * from finvest.m_product_loan
+
+select * from raipurbizNew.m_loan where id=3339
+
+alter table loan_master add opening_date date;
+
+select distinct length(OPENINGDT) from loan_master -- 8,10,7
+select OPENINGDT,opening_date from loan_master where length(OPENINGDT)=8
+select OPENINGDT,opening_date from loan_master where length(OPENINGDT)=7
+select OPENINGDT,opening_date from loan_master where length(OPENINGDT)=10
+update loan_master set opening_date = concat(substring(OPENINGDT,5,4),"-",substring(OPENINGDT,3,2),"-",substring(OPENINGDT,1,2)) where length(OPENINGDT)=8;
+update loan_master set opening_date = concat(substring(OPENINGDT,4,4),"-",substring(OPENINGDT,2,2),"-","0",substring(OPENINGDT,1,1)) where length(OPENINGDT)=7;
+update loan_master set opening_date = concat(substring(OPENINGDT,7,4),"-",substring(OPENINGDT,4,2),"-",substring(OPENINGDT,1,2)) where length(OPENINGDT)=10;
+
+alter table loan_master add new_account_no varchar(20);
+
+drop table loan_data;
+
+create table loan_data
+select * from loan_master order by opening_date
+
+select * from m_loan
+select * from loan_data
+
+alter table loan_data add id int primary key auto_increment;
+
+update loan_data set id = id+231
+
+/*
+for more enrtries insert
+
+alter table loan_data auto_increment=100;
+
+alter table loan_data add id int primary key auto_increment;
+*/
+
+select '02' as branch,'6' as accounttype,lpad(product_id,3,'0'),lpad(id,6,'0') from loan_data 
+update loan_data set new_account_no = concat('02','6',lpad(product_id,3,'0'),lpad(id,6,'0'))
+
+select * from m_loan;
+desc m_loan;
+alter table m_loan auto_increment=233;
+
+select * from finvest.m_appuser
+select * from loan_data where PERIOD is null;
+
+select CUSTOMERID_PRIMARY,substring(CUSTOMERID_PRIMARY,3,6) from loan_data 
+
+update loan_data set CUSTOMERID_PRIMARY = substring(CUSTOMERID_PRIMARY,3,6)
+
+update loan_data set PERIOD = 0 where PERIOD is null;
+update loan_data set INSTALL_AMOUNT = 0 where INSTALL_AMOUNT is null;
+
+INSERT INTO m_loan (account_no, external_id, client_id, group_id, product_id, fund_id, loan_officer_id, agent_id, loanpurpose_cv_id, loan_status_id, loan_type_enum, 
+currency_code, currency_digits, currency_multiplesof, principal_amount_proposed, principal_amount, approved_principal, arrearstolerance_amount, is_floating_interest_rate, 
+interest_rate_differential, nominal_interest_rate_per_period, interest_period_frequency_enum, annual_nominal_interest_rate, interest_method_enum, 
+interest_calculated_in_period_enum, allow_partial_period_interest_calcualtion, term_frequency, term_period_frequency_enum, repay_every, repayment_period_frequency_enum, 
+number_of_repayments, grace_on_principal_periods, recurring_moratorium_principal_periods, grace_on_interest_periods, grace_interest_free_periods, amortization_method_enum, 
+submittedon_date, submittedon_userid, approvedon_date, approvedon_userid, expected_disbursedon_date, expected_firstrepaymenton_date, interest_calculated_from_date, 
+disbursedon_date, disbursedon_userid, expected_maturedon_date, maturedon_date, closedon_date, closedon_userid, total_charges_due_at_disbursement_derived, 
+principal_disbursed_derived, principal_repaid_derived, principal_writtenoff_derived, principal_outstanding_derived, interest_charged_derived, 
+interest_repaid_derived, interest_waived_derived, interest_writtenoff_derived, interest_outstanding_derived, fee_charges_charged_derived, fee_charges_repaid_derived, 
+fee_charges_waived_derived, fee_charges_writtenoff_derived, fee_charges_outstanding_derived, penalty_charges_charged_derived, penalty_charges_repaid_derived, 
+penalty_charges_waived_derived, penalty_charges_writtenoff_derived, penalty_charges_outstanding_derived, total_expected_repayment_derived, total_repayment_derived, 
+total_expected_costofloan_derived, total_costofloan_derived, total_waived_derived, total_writtenoff_derived, total_outstanding_derived, total_overpaid_derived, rejectedon_date, 
+rejectedon_userid, rescheduledon_date, rescheduledon_userid, withdrawnon_date, withdrawnon_userid, writtenoffon_date, loan_transaction_strategy_id, sync_disbursement_with_meeting, 
+loan_counter, loan_product_counter, fixed_emi_amount, max_outstanding_loan_balance, grace_on_arrears_ageing, is_npa, total_recovered_derived, accrued_till, 
+interest_recalcualated_on, days_in_month_enum, days_in_year_enum, interest_recalculation_enabled, guarantee_amount_derived, create_standing_instruction_at_disbursement, version, 
+writeoff_reason_cv_id, loan_sub_status_id, is_topup, is_equal_amortization, rate_code, pagging_frequency, acc_pref_dr, account_category, acc_pref_cr, account_cur_branch, 
+account_open_branch, deposit_type_enum, san, operation_mode, old_account_no, type_of_security_required, seqNo) 
+select a.new_account_no,null,b.id, null, product_id, null, null, null, null, 300, 1, 'INR', 1, 1, SACTION_AMOUNT,SACTION_AMOUNT,SACTION_AMOUNT, null, null, null, INTDEPOSIT, 3, INTDEPOSIT, 2, 1, 
+false, PERIOD, 3, 1, 3, PERIOD, null, null, null, null, 1, opening_date, 1, opening_date, 1, opening_date, date_add(opening_date, interval 1 day), opening_date, opening_date, 1,date_add(opening_date, interval PERIOD month),
+date_add(opening_date, interval 1 day), null, null, 0.00,SACTION_AMOUNT, 0.00, 0.00, SACTION_AMOUNT, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, SACTION_AMOUNT, 0.00, 0.00, 0.00, 0.00, 
+0.00,SACTION_AMOUNT, null, null, null, null, null, null, null, null, 1, null, 1, 1, INSTALL_AMOUNT, SACTION_AMOUNT, null, false, null, null, null, 2, 1, 0, null, false, 7, null, 
+case when LOAN_STATUS = 3 then 9 when LOAN_STATUS = 2 then 10 else 1 end as status , false, false, '2', 0, 
+0.00, 14, 0.00, 2, 2, 601, null, 1, ACNO, 1, substring(new_account_no,7,6)  from loan_data a left join m_client b on a.CUSTOMERID_PRIMARY = b.account_no
+
+select * from finvest.m_loan
+
+select * from finvest.m_loan_repayment_schedule
+
+///////////////////////////////////////////////// CHECK DUPLICACY
+select * from m_loan where old_account_no in (
+select old_account_no from finvest.m_loan group by old_account_no,product_id having count(old_account_no)>1
+)
+
+select * from finvest.m_loan where m_loan.loan_sub_status_id in (9,10,11)
+update m_loan set is_npa = 1 where m_loan.loan_sub_status_id in (9,10,11);
+
+//////////////////////////////////////////////// LOAN GUARANTORS
+select * from finvest.Customerid_data
+select * from loan_data
+select * from m_loan
+
+update Customerid_data set Customerid = substring(Customerid,3,6);
+
+drop table loan_guarantor
+
+create table loan_guarantor
+select aa.new_account_no,b.Customer_name,concat(b.Address_line1," ",b.Address_Line2) as address,b.Mobile_number,'' as OCCUPATION,'' as FIRMNAME,'' as FIRMADDRESS,'' as FIRMPHNO,
+'' as DESIGNATION,'' as FATHERSNAME,0 as age,60 as RETIREMENTAGE,'' as OFFICEADDRESS,'' as NETWORTH,'Y' as AUTHBY, aa.opening_date as ENTERBY ,aa.opening_date as TRANTIME,
+'OT' as CUST_FLAG,null as GAR_ACNO,aa.Guarantor_custid from (
+select new_account_no,opening_date,substring(CUSTOMERID_SURITY1,3,6) as 'Guarantor_custid' from finvest.loan_data where CUSTOMERID_SURITY1<>'' or CUSTOMERID_SURITY2<>'' or CUSTOMERID_SURITY3<>'' -- 216
+union
+select new_account_no,opening_date,substring(CUSTOMERID_SURITY2,3,6) as 'Guarantor_custid' from finvest.loan_data where CUSTOMERID_SURITY1<>'' or CUSTOMERID_SURITY2<>'' or CUSTOMERID_SURITY3<>'' -- 79
+union
+select new_account_no,opening_date,substring(CUSTOMERID_SURITY3,3,6) as 'Guarantor_custid'  from finvest.loan_data where CUSTOMERID_SURITY1<>'' or CUSTOMERID_SURITY2<>'' or CUSTOMERID_SURITY3<>'' -- 11
+) aa left join Customerid_data b on aa.Guarantor_custid = b.customerid where aa.Guarantor_custid<>'';
+
+select * from Customerid_data;
+select * from loan_guarantor;
+
+alter table loan_guarantor add new_customerid int;
+update loan_guarantor a inner join m_client b on a.Guarantor_custid =b.account_no   set a.new_customerid = b.id;
+
+select * from m_loan_guarantor_details;
+alter table m_loan_guarantor_details auto_increment=0;
+alter table m_loan_guarantor_details modify address varchar(270);
+
+INSERT INTO m_loan_guarantor_details (ACNO, NAME, ADDRESS, PHNO, OCCUPATION, FIRMNAME, FIRMADDRESS, FIRMPHNO, DESIGNATION, FATHERSNAME, age, RETIREMENTAGE, OFFICEADDRESS, NETWORTH, AUTHBY, ENTERBY,
+TRANTIME, CUST_FLAG, GAR_ACNO, GAR_CUSTID)
+select new_account_no, Customer_name,address, Mobile_number, OCCUPATION, FIRMNAME, FIRMADDRESS, FIRMPHNO, DESIGNATION, FATHERSNAME, age,RETIREMENTAGE, OFFICEADDRESS, 0, AUTHBY, ENTERBY, TRANTIME,
+CUST_FLAG, GAR_ACNO,new_customerid from loan_guarantor
+
+select * from m_loan_guarantor_details
+select * from loan_guarantor;
+select * from loan_data;
+
+///////////////////////////////////////// CUSTOMER JOINT DETAILS;
+alter table m_account_joint_detail auto_increment=0;
+
+
+INSERT INTO m_account_joint_detail (savings_account_id, mode_type_enum, client_id, account_map_type, active_flag, account_map_name, allowed_amount, deactive_date,
+map_request_id, submittedon_date, submittedon_userid, approvedon_date, approvedon_userid, deposit_type_enum)
+select b.id as loan_id,2,c.id as client_id,1,'A','Account',0.0,null,null,aa.opening_date,1,aa.opening_date,1,'601' from (
+select new_account_no,opening_date,substring(CUSTOMERID_COBORROWER_1,3,6) as 'Joint_custid' from finvest.loan_data where CUSTOMERID_COBORROWER_1<>'' or CUSTOMERID_COBORROWER_2<>'' or CUSTOMERID_COBORROWER_3<>''
+union
+select new_account_no,opening_date,substring(CUSTOMERID_COBORROWER_2,3,6) as 'Joint_custid' from finvest.loan_data where CUSTOMERID_COBORROWER_1<>'' or CUSTOMERID_COBORROWER_2<>'' or CUSTOMERID_COBORROWER_3<>''
+union
+select new_account_no,opening_date,substring(CUSTOMERID_COBORROWER_3,3,6) as 'Joint_custid' from finvest.loan_data where CUSTOMERID_COBORROWER_1<>'' or CUSTOMERID_COBORROWER_2<>'' or CUSTOMERID_COBORROWER_3<>''
+) aa 
+left join m_loan b on aa.new_account_no = b.account_no
+left join finvest.m_client c on aa.Joint_custid =c.account_no 
+where aa.Joint_custid<>'' and b.id is not null;
+
+select * from m_account_joint_detail;
+
+//////////////////////////////// ///////  LOAN BORROWER DETAILS
+
+select * from finvest.m_loan where old_account_no in ('0020341112VL','0020661112VL','0020551112VL','0020521112VL','0020511112VL','0020391112VL','0020841112PL','0020831112VL','0020781112VL','0020771112VL','0020761112VL','0020861112VL','0020701112VL','0020141112VL','0020131112VL','0020971112VL','0020791112VL','0020251112VL','0020871112VL','0020631112VL')
+update m_loan set is_npa = 1 where m_loan.loan_sub_status_id in (9,10,11);
+
+select * from m_loan where is_npa=1;
+select * from loan_data;
+
+
+select a.account_no,a.id as account_id,a.deposit_type_enum,a.product_id,b.opening_date,b.SACTION_AMOUNT,b.SANCTION_DATE,b.PERIOD,b.INSTALL_AMOUNT,b.NPA_MARKING_DATE 
+from m_loan a left join loan_data b on a.account_no = b.new_account_no;
+
+truncate table m_loan_borrower_details;
+alter table m_loan_borrower_details auto_increment=0;
+
+INSERT INTO m_loan_borrower_details (deposit_type_enum, product_id, account_id, account_no, sector, sub_sector, mode_of_advance, secured, term_of_advance, sub_sector_category_quarterly, 
+sub_sector_category_yearly, purpose_of_advance, industry, exposure, exp_cat, exp_cat_pur, guarantee_cover, interest_code, interest_type, applicant_category, category_opt, minor_community, 
+relation, rel_with_ac_holder, dir_cust_id, drawing_power_indicator, population_group, sanction_level, sanctioning_authority, npa_classification, asset_class_reason, courts, mode_of_settlement, 
+debt_waiver_reason, restructuring, sanction_amt, monthly_income, net_worth, margin_money, document_date, document_exp_date, renewal_date, loan_duration, remarks, retirement_age, created_by_user_id, 
+creation_date, last_updated_by_user_id, last_updated_date, total_modifications, auth, group_mode, group_cust_id, BUSINESS_INDUSTRY_TYPE, Suit_Filed_Status, Credit_Facility_Status, assessment_agency, 
+credit_rating, credit_rating_as_on, credit_rating_expirydate, deferment_period, deferment_start_date, deferment_end_date, wilful_default_classified_date, udyam_reg_no)
+select a.deposit_type_enum, a.product_id, a.id, a.account_no, 'PRIOR', 'SB', 'DIRCT', 'FLSEC', 'LTL', 'OTH', 'SMLSER', 'LP', 'MISC', 'NA', '', '', '', '', '2', 'GN', 'GEN', '', '', '', null, 'E', 'URBN', 'HO', 'MCOB', '', 
+'', '', '', '', '', b.SACTION_AMOUNT, null, null, null, b.opening_date, date_add(b.opening_date, interval b.PERIOD month), null,b.PERIOD, '', 62, 1, b.opening_date, 1, null, 0, 'Y', '', null, '11', null, null, null, 
+null, null, null, null, null, null, null, null from m_loan a left join loan_data b on a.account_no = b.new_account_no;
+
+select * from m_loan_borrower_details;
+
+//////////////////////////////////////// LOAN EMI SCHEDULES
+
+alter table m_loan_repayment_schedule auto_increment=0;
+
+select * from finvest.m_loan_repayment_schedule
+delete from m_loan_repayment_schedule;
+
+select distinct length(INSTALLMENT_START_DATE) from loan_data; -- 8,7,10,24
+
+select INSTALLMENT_START_DATE from loan_data where length(INSTALLMENT_START_DATE) =8;
+alter table loan_data add emi_schedule_start_dt date;
+
+select INSTALLMENT_START_DATE ,concat(substring(INSTALLMENT_START_DATE,5,4),"-",substring(INSTALLMENT_START_DATE,3,2),"-",substring(INSTALLMENT_START_DATE,1,2)) from loan_data where length(INSTALLMENT_START_DATE) =8;
+
+update loan_data set emi_schedule_start_dt = concat(substring(INSTALLMENT_START_DATE,5,4),"-",substring(INSTALLMENT_START_DATE,3,2),"-",substring(INSTALLMENT_START_DATE,1,2)) where length(INSTALLMENT_START_DATE) =8
+
+select INSTALLMENT_START_DATE,emi_schedule_start_dt from loan_data where length(INSTALLMENT_START_DATE) =7;
+
+update loan_data set emi_schedule_start_dt = concat(substring(INSTALLMENT_START_DATE,4,4),"-",substring(INSTALLMENT_START_DATE,2,2),"-","0",substring(INSTALLMENT_START_DATE,1,1)) where
+length(INSTALLMENT_START_DATE) =7
+
+select INSTALLMENT_START_DATE,emi_schedule_start_dt from loan_data where length(INSTALLMENT_START_DATE) =10;
+
+update loan_data set emi_schedule_start_dt = concat(substring(INSTALLMENT_START_DATE,7,4),"-",substring(INSTALLMENT_START_DATE,4,2),"-",substring(INSTALLMENT_START_DATE,1,2)) where
+length(INSTALLMENT_START_DATE) =10
+
+select * from loan_data
+
+select a.account_no,a.principal_amount,concat(substring(b.INSTALLMENT_START_DATE,7,4),"-",substring(INSTALLMENT_START_DATE,4,2),"-",substring(INSTALLMENT_START_DATE,1,2)),a.term_frequency,
+a.annual_nominal_interest_rate,concat(substring(b.INSTALLMENT_START_DATE,7,4),"-",substring(INSTALLMENT_START_DATE,4,2),"-",substring(INSTALLMENT_START_DATE,1,2)) from m_loan a 
+left join loan_data b on a.old_account_no = b.ACNO where b.INSTALLMENT_START_DATE is not null
+
+call emi_calc2();
+
+select distinct loan_id from m_loan_repayment_schedule where loan_id in (select id from m_loan where account_no in (select new_account_no from loan_data))
+
+/*
+
+Unsecured business loan	                                        0020011314BL	Kalyani Engineering Works
+Property Loan	                                                0010161819BL	Gaurav Garment- Prop Rajeev Yadav
+Medium term loan (period above 1 year and up to 3 years)	0010022223BL	Namami Creatives LLP
+Medium term loan (period above 1 year and up to 3 years)	0010032223BL	SAV Infosystems LLP
+Medium term loan (period above 1 year and up to 3 years)	0010042223BL	GUL E PUNJAB DEVLOPERS LLP
+
+select a.id,a.account_no,a.old_account_no,b.name,c.fullname from m_loan a 
+left join m_product_loan b on a.product_id = b.id 
+left join m_client c on a.client_id = c.id
+
+//DELETE ACCOUNTS
+42	026002000040	0020011314BL	BUSINESS LOAN	Vinod Kumar Makharia
+115	026002000113	0010161819BL	BUSINESS LOAN	Rajeev Yadav
+120	026002000118	0010022223BL	BUSINESS LOAN	Neha Talan
+126	026002000124	0010032223BL	BUSINESS LOAN	Kanwaljit Singh
+127	026002000125	0010042223BL	BUSINESS LOAN	Karandeep Singh;
+
+select * from finvest.m_loan where account_no in ('026002000040','026002000113','026002000118','026002000124','026002000125');
+select * from finvest.m_loan_guarantor_details where ACNO in ('026002000040','026002000113','026002000118','026002000124','026002000125');
+select * from finvest.m_loan_borrower_details  where account_no in ('026002000040','026002000113','026002000118','026002000124','026002000125')
+select * from finvest.m_account_joint_detail where savings_account_id in (42,115,120,126,127)
+select * from finvest.m_loan_repayment_schedule where loan_id in (42,115,120,126,127)
+select * from finvest.m_loan_guarantor_details where ACNO in ('026007000112','026002000113')
+
+*/;
+
+select * from finvest.m_portfolio_account_associations
+
+select * from finvest.acc_gl_account
+
+drop table m_loan_id_linked_sb
+create table m_loan_id_linked_sb
+select * from m_loan 
+
+SET FOREIGN_KEY_CHECKS=0;
+
+truncate table m_portfolio_account_associations;
+alter table m_portfolio_account_associations auto_increment=0;
+
+insert into m_portfolio_account_associations
+(loan_account_id,savings_account_id,linked_loan_account_id,linked_savings_account_id,linked_gl_account_id,
+association_type_enum,is_active)
+select id,(null),(null),(null),20,1,true
+from m_loan_id_linked_sb 
+
+select * from m_portfolio_account_associations
+
+select * from raipurbnkbiz.acc_gl_account
+select * from raipurbnkbiz.acc_product_mapping
+
+drop table m_loan_id_linked_sb;
+drop table m_savings_account_active;
+
+select * from m_client
+select * from loan_data
+select * from m_loan where account_no = '026006000122';
+
+select * from m_guarantor
+select * from m_loan_guarantor_details
+
+drop table m_loan_guarantor_details_temp
+
+create table m_loan_guarantor_details_temp
+select * from m_loan_guarantor_details
+
+alter table m_loan_guarantor_details_temp add loan_id int;
+update m_loan_guarantor_details_temp a inner join m_loan b on a.ACNO = b.account_no set a.loan_id = b.id 
+
+alter table m_loan_guarantor_details_temp add custid_id int;
+update m_loan_guarantor_details_temp a inner join m_loan b on a.loan_id = b.id set a.custid_id = b.client_id 
+
+select * from m_loan_guarantor_details_temp
+select * from m_client
+
+alter table m_guarantor auto_increment=0;
+
+INSERT INTO m_guarantor (loan_id, client_reln_cv_id, type_enum, entity_id, firstname, lastname, dob, address_line_1, address_line_2, city, state, country, 
+zip, house_phone_number, mobile_number, comment, is_active, retirement_age, networth, entered_by, entry_date, auth_by, auth_date, expired_by, expiry_date, 
+expired_auth_by, expiry_auth_date) 
+select loan_id, 2827, 3, null, b.fullname,'', b.date_of_birth, a.address, null, 'RAIPUR', null, null, null, null, b.mobile_no, null, true, 65.00, 
+0, 1, TRANTIME, 1, TRANTIME, null, null, null, null from m_loan_guarantor_details_temp a left join m_client b on a.GAR_CUSTID =b.id where a.loan_id is not null;
+
+select * from m_guarantor
+
+select * from finvest.m_code_value where code_id=6
+
+truncate table m_loan_guarantor_details;
+
+////////////////////////m_loan_disbusement data
+
+
+select * from finvest.m_loan_disbursement_detail
+
+truncate table m_loan_disbursement_detail;
+alter table m_loan_disbursement_detail auto_increment=0;
+
+INSERT INTO m_loan_disbursement_detail (loan_id, expected_disburse_date, disbursedon_date, principal)
+select loan_id,transaction_date,transaction_date,amount from finvest.m_loan_transaction where transaction_activity_enum=20 order by loan_id asc
+
+/////////////////////// m_account_status (substandards/doubtful/loss);
+
+
+select * from m_account_status where deposit_type_enum=601
+
+select * from finvest.loan_data
+
+select distinct length(NPA_MARKING_DATE) from loan_data; -- 8,7
+
+select NPA_MARKING_DATE from loan_data where length(NPA_MARKING_DATE) =8;
+alter table loan_data add npa_date date;
+
+select NPA_MARKING_DATE ,concat(substring(NPA_MARKING_DATE,5,4),"-",substring(NPA_MARKING_DATE,3,2),"-",substring(NPA_MARKING_DATE,1,2)) from loan_data where
+ length(NPA_MARKING_DATE) =8;
+
+update loan_data set npa_date = concat(substring(NPA_MARKING_DATE,5,4),"-",substring(NPA_MARKING_DATE,3,2),"-",
+substring(NPA_MARKING_DATE,1,2)) where length(NPA_MARKING_DATE)=8
+
+select NPA_MARKING_DATE,npa_date from loan_data where length(NPA_MARKING_DATE) =7;
+
+update loan_data set npa_date = concat(substring(NPA_MARKING_DATE,4,4),"-",substring(NPA_MARKING_DATE,2,2),"-","0",substring(NPA_MARKING_DATE,1,1)) 
+where length(NPA_MARKING_DATE) =7
+
+select * from m_loan where m_loan.approvedon_date>='20240125';
+select * from m_account_status where deposit_type_enum=601 and account_id=3341;
+
+INSERT INTO m_account_status (deposit_type_enum, account_id, status_id, sub_status_id, effective_date, to_date, amount, remark, f_year, seq_no, voucher_no, created_by, created_date, created_time, updated_by, 
+updated_date, updated_time, approved_by, approved_date, approved_time) 
+select deposit_type_enum, a.id, loan_status_id, loan_sub_status_id,b.npa_date, null, 0.00, 'Sub Standard', YEAR(b.npa_date), 0, null, 1,b.npa_date, '00:00:00', 1,b.npa_date, '00:00:00', 1, 
+npa_date, '00:00:00' from m_loan a inner join loan_data b on a.old_account_no = b.acno where a.loan_sub_status_id in (9)   -- Sub Standard Accounts
+
+INSERT INTO m_account_status (deposit_type_enum, account_id, status_id, sub_status_id, effective_date, to_date, amount, remark, f_year, seq_no, voucher_no, created_by, created_date, created_time, updated_by, 
+updated_date, updated_time, approved_by, approved_date, approved_time) 
+select deposit_type_enum, a.id, loan_status_id, 9,b.npa_date, null, 0.00, 'Sub Standard', YEAR(b.npa_date), 0, null, 1,b.npa_date, '00:00:00', 1,b.npa_date, '00:00:00', 1, 
+npa_date, '00:00:00' from m_loan a inner join loan_data b on a.old_account_no = b.acno where a.loan_sub_status_id in (10) and npa_date is not null   -- Sub Standard Accounts
+
+INSERT INTO m_account_status (deposit_type_enum, account_id, status_id, sub_status_id, effective_date, to_date, amount, remark, f_year, seq_no, voucher_no, created_by, created_date, created_time, updated_by, 
+updated_date, updated_time, approved_by, approved_date, approved_time) 
+select deposit_type_enum, a.id, loan_status_id, 10,date_add(b.npa_date,interval 1 year), null, 0.00, 'DOUBTFUL', YEAR(date_add(b.npa_date,interval 1 year)), 0, null, 1,date_add(b.npa_date,interval 1 year), 
+'00:00:00', 1,date_add(b.npa_date,interval 1 year), '00:00:00', 1,date_add(b.npa_date,interval 1 year), '00:00:00' from m_loan a inner join loan_data b on a.old_account_no = b.acno 
+where a.loan_sub_status_id in (10) and npa_date is not null;  -- DOUBTFUL
+
+
+INSERT INTO m_account_status (deposit_type_enum, account_id, status_id, sub_status_id, effective_date, to_date, amount, remark, f_year, seq_no, voucher_no, created_by, created_date, created_time, updated_by, 
+updated_date, updated_time, approved_by, approved_date, approved_time) 
+select deposit_type_enum, a.id, loan_status_id, 9,b.npa_date, null, 0.00, 'Sub Standard', YEAR(b.npa_date), 0, null, 1,b.npa_date, '00:00:00', 1,b.npa_date, '00:00:00', 1, 
+npa_date, '00:00:00' from m_loan a inner join loan_data b on a.old_account_no = b.acno where a.loan_sub_status_id in (11) and npa_date is not null   -- Sub Standard Accounts
+
+INSERT INTO m_account_status (deposit_type_enum, account_id, status_id, sub_status_id, effective_date, to_date, amount, remark, f_year, seq_no, voucher_no, created_by, created_date, created_time, updated_by, 
+updated_date, updated_time, approved_by, approved_date, approved_time) 
+select deposit_type_enum, a.id, loan_status_id, 10,date_add(b.npa_date,interval 1 year), null, 0.00, 'DOUBTFUL', YEAR(date_add(b.npa_date,interval 1 year)), 0, null, 1,date_add(b.npa_date,interval 1 year), 
+'00:00:00', 1,date_add(b.npa_date,interval 1 year), '00:00:00', 1,date_add(b.npa_date,interval 1 year), '00:00:00' from m_loan a inner join loan_data b on a.old_account_no = b.acno 
+where a.loan_sub_status_id in (11) and npa_date is not null;  -- DOUBTFUL
+
+INSERT INTO m_account_status (deposit_type_enum, account_id, status_id, sub_status_id, effective_date, to_date, amount, remark, f_year, seq_no, voucher_no, created_by, created_date, created_time, updated_by, 
+updated_date, updated_time, approved_by, approved_date, approved_time) 
+select deposit_type_enum, a.id, loan_status_id, 11,date_add(b.npa_date,interval 3 year), null, 0.00, 'LOSS', YEAR(date_add(b.npa_date,interval 3 year)), 0, null, 1,date_add(b.npa_date,interval 3 year), 
+'00:00:00', 1,date_add(b.npa_date,interval 3 year), '00:00:00', 1,date_add(b.npa_date,interval 3 year), '00:00:00' from m_loan a inner join loan_data b on a.old_account_no = b.acno 
+where a.loan_sub_status_id in (11) and npa_date is not null;  -- LOSS
+
+
+select deposit_type_enum, a.id, loan_status_id, loan_sub_status_id,b.npa_date from m_loan a inner join loan_data b on a.old_account_no = b.acno where a.loan_sub_status_id in (11);   -- Sub Standard Accounts
+
+
+
+select substring(deposit_type_enum,1,1),account_open_branch,0,2,3,6,0,max(substring(ledger_folio_no,7,6)) from m_savings_account group by deposit_type_enum,account_open_branch
+
+select * from finvest.c_account_number_format
+
+
+select * from m_loan
+
+select substring(deposit_type_enum,1,1),account_open_branch,0,2,3,6,0,max(substring(account_no,7,6)) from m_loan group by account_open_branch
+
+select account_no,substring(account_no,3,6) from m_client
+
+update m_client set account_no = substring(account_no,3,6);
+
+select * from m_client
+
+
+
+
+
